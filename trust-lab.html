@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRUST LAB — Leader Instinct Simulator</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;600;700;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════
+   ROOT & RESET
+═══════════════════════════════════════ */
+:root {
+  --bg:      #08080f;
+  --panel:   #0f0f1a;
+  --border:  rgba(255,255,255,.08);
+  --neon:    #00f5d4;
+  --hot:     #ff3366;
+  --gold:    #ffd700;
+  --purple:  #9b5de5;
+  --green:   #06d6a0;
+  --red:     #ef233c;
+  --text:    #f1f1f1;
+  --muted:   rgba(241,241,241,.45);
+  --glow:    0 0 24px rgba(0,245,212,.35);
+  --glow-h:  0 0 24px rgba(255,51,102,.4);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{
+  font-family:'Outfit',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+}
+
+/* ═══════════════════════════════════════
+   ANIMATED BG LAYER
+═══════════════════════════════════════ */
+#bg-layer{
+  position:fixed;inset:0;z-index:0;
+  overflow:hidden;pointer-events:none;
+}
+.grid-overlay{
+  position:absolute;inset:0;
+  background-image:
+    linear-gradient(rgba(0,245,212,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,245,212,.04) 1px, transparent 1px);
+  background-size:40px 40px;
+  animation:gridShift 20s linear infinite;
+}
+@keyframes gridShift{0%{transform:translate(0,0);}100%{transform:translate(40px,40px);}}
+.orb{
+  position:absolute;border-radius:50%;
+  filter:blur(100px);opacity:.18;
+  animation:orbDrift ease-in-out infinite alternate;
+}
+.o1{width:500px;height:500px;background:#9b5de5;top:-150px;left:-100px;animation-duration:15s;}
+.o2{width:380px;height:380px;background:#ff3366;bottom:-100px;right:-80px;animation-duration:12s;animation-delay:-4s;}
+.o3{width:280px;height:280px;background:#00f5d4;top:40%;left:55%;animation-duration:18s;animation-delay:-8s;}
+@keyframes orbDrift{
+  0%{transform:translate(0,0) scale(1);}
+  100%{transform:translate(40px,-50px) scale(1.1);}
+}
+/* scan lines */
+.scanlines{
+  position:absolute;inset:0;
+  background:repeating-linear-gradient(
+    0deg,transparent,transparent 2px,
+    rgba(0,0,0,.08) 2px,rgba(0,0,0,.08) 4px
+  );
+  pointer-events:none;
+}
+/* corner decorations */
+.corner{position:absolute;width:60px;height:60px;}
+.corner svg{width:100%;height:100%;}
+.c-tl{top:12px;left:12px;}
+.c-tr{top:12px;right:12px;transform:scaleX(-1);}
+.c-bl{bottom:12px;left:12px;transform:scaleY(-1);}
+.c-br{bottom:12px;right:12px;transform:scale(-1);}
+
+/* ═══════════════════════════════════════
+   MAIN SHELL
+═══════════════════════════════════════ */
+#shell{
+  position:relative;z-index:10;
+  width:min(520px, 95vw);
+  max-height:96dvh;
+  background:var(--panel);
+  border:1.5px solid var(--border);
+  border-radius:20px;
+  overflow:hidden;
+  display:flex;flex-direction:column;
+  box-shadow:0 0 80px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+/* header strip */
+.hdr{
+  background:var(--bg);
+  border-bottom:1px solid var(--border);
+  padding:12px 20px;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;
+}
+.hdr-logo{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.1rem;letter-spacing:3px;
+  color:var(--neon);text-shadow:var(--glow);
+}
+.hdr-right{display:flex;align-items:center;gap:10px;}
+.lives-row{display:flex;gap:5px;align-items:center;}
+.heart{font-size:14px;transition:all .3s;filter:drop-shadow(0 0 4px #ff3366);}
+.heart.dead{opacity:.2;filter:none;}
+.sfx-btn{
+  width:30px;height:30px;border-radius:50%;
+  background:rgba(255,255,255,.06);
+  border:1px solid var(--border);
+  color:var(--muted);cursor:pointer;font-size:13px;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.sfx-btn:hover{background:rgba(255,255,255,.12);color:var(--text);}
+
+/* progress bar */
+.prog-wrap{height:3px;background:rgba(255,255,255,.06);flex-shrink:0;}
+.prog-bar{height:100%;background:linear-gradient(90deg,var(--purple),var(--neon));width:0%;transition:width .5s ease;}
+
+/* ═══════════════════════════════════════
+   SCREEN SYSTEM
+═══════════════════════════════════════ */
+.scr{
+  display:none;flex-direction:column;
+  flex:1;overflow-y:auto;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.1) transparent;
+}
+.scr::-webkit-scrollbar{width:3px;}
+.scr::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:2px;}
+.scr.on{display:flex;animation:scrIn .4s ease;}
+@keyframes scrIn{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+
+/* ═══════════════════════════════════════
+   SCREEN 1 — LOGIN
+═══════════════════════════════════════ */
+#scr-login{
+  padding:32px 28px 28px;
+  justify-content:center;
+  gap:0;
+}
+.login-eyebrow{
+  font-family:'DM Mono',monospace;
+  font-size:10px;letter-spacing:3px;text-transform:uppercase;
+  color:var(--neon);margin-bottom:10px;
+}
+.login-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(2.8rem,10vw,4.2rem);
+  line-height:.9;letter-spacing:2px;
+  margin-bottom:6px;
+}
+.login-title .t-hot{color:var(--hot);text-shadow:var(--glow-h);}
+.login-title .t-neon{color:var(--neon);text-shadow:var(--glow);}
+.login-sub{
+  font-size:12px;font-weight:300;
+  color:var(--muted);margin-bottom:28px;line-height:1.6;
+}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(155,93,229,.15);
+  border:1px solid rgba(155,93,229,.4);
+  border-radius:50px;padding:4px 12px;
+  font-family:'DM Mono',monospace;
+  font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--purple);margin-bottom:28px;
+}
+
+.field{margin-bottom:14px;}
+.field label{
+  display:block;font-family:'DM Mono',monospace;
+  font-size:9px;font-weight:500;letter-spacing:2px;
+  text-transform:uppercase;color:var(--muted);margin-bottom:7px;
+}
+.field input{
+  width:100%;padding:13px 16px;
+  background:rgba(255,255,255,.04);
+  border:1.5px solid rgba(255,255,255,.1);
+  border-radius:12px;
+  font-family:'Outfit',sans-serif;
+  font-size:14px;font-weight:500;color:var(--text);
+  outline:none;transition:all .2s;
+}
+.field input:focus{
+  border-color:var(--neon);
+  background:rgba(0,245,212,.05);
+  box-shadow:0 0 0 3px rgba(0,245,212,.1);
+}
+.field input::placeholder{color:rgba(255,255,255,.2);}
+
+.btn-go{
+  width:100%;padding:16px;margin-top:8px;
+  background:linear-gradient(135deg,var(--purple),var(--neon));
+  border:none;border-radius:14px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.3rem;letter-spacing:3px;
+  color:white;cursor:pointer;
+  box-shadow:0 0 30px rgba(0,245,212,.25);
+  transition:all .2s;position:relative;overflow:hidden;
+}
+.btn-go::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,255,255,.15),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.btn-go:hover{transform:translateY(-2px);box-shadow:0 0 40px rgba(0,245,212,.4);}
+.btn-go:hover::before{opacity:1;}
+.btn-go:active{transform:translateY(0);}
+.login-note{
+  text-align:center;font-family:'DM Mono',monospace;
+  font-size:10px;color:rgba(255,255,255,.2);margin-top:12px;letter-spacing:1px;
+}
+
+/* ═══════════════════════════════════════
+   SCREEN 2 — BRIEF / STORY INTRO
+═══════════════════════════════════════ */
+#scr-brief{padding:0;}
+.brief-hero{
+  background:linear-gradient(180deg,rgba(155,93,229,.15) 0%,transparent 100%);
+  padding:28px 26px 20px;border-bottom:1px solid var(--border);flex-shrink:0;
+}
+.brief-tag{
+  font-family:'DM Mono',monospace;font-size:9px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--purple);margin-bottom:8px;
+}
+.brief-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.9rem;letter-spacing:1px;line-height:1.1;
+  margin-bottom:10px;
+}
+.brief-title span{color:var(--neon);}
+.brief-body{flex:1;overflow-y:auto;padding:20px 26px;}
+.theory-card{
+  background:rgba(255,255,255,.04);
+  border:1px solid rgba(255,255,255,.08);
+  border-radius:14px;padding:16px 18px;
+  margin-bottom:12px;position:relative;overflow:hidden;
+}
+.theory-card::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+}
+.tc-purple::before{background:var(--purple);}
+.tc-neon::before{background:var(--neon);}
+.tc-gold::before{background:var(--gold);}
+.tc-hot::before{background:var(--hot);}
+.tc-label{
+  font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:1.5px;text-transform:uppercase;
+  margin-bottom:6px;
+}
+.tc-purple .tc-label{color:var(--purple);}
+.tc-neon   .tc-label{color:var(--neon);}
+.tc-gold   .tc-label{color:var(--gold);}
+.tc-hot    .tc-label{color:var(--hot);}
+.tc-text{font-size:12.5px;line-height:1.7;color:rgba(255,255,255,.7);}
+.brief-hint{
+  background:rgba(255,215,0,.07);
+  border:1px dashed rgba(255,215,0,.25);
+  border-radius:12px;padding:12px 16px;
+  font-size:12px;line-height:1.7;color:rgba(255,215,0,.8);margin-top:4px;
+}
+.brief-foot{padding:18px 26px;border-top:1px solid var(--border);flex-shrink:0;}
+.btn-secondary{
+  width:100%;padding:14px;
+  background:transparent;
+  border:1.5px solid var(--neon);border-radius:12px;
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.1rem;letter-spacing:3px;color:var(--neon);
+  cursor:pointer;transition:all .2s;
+  box-shadow:0 0 20px rgba(0,245,212,.1);
+}
+.btn-secondary:hover{background:rgba(0,245,212,.08);box-shadow:0 0 30px rgba(0,245,212,.25);}
+
+/* ═══════════════════════════════════════
+   SCREEN 3 — GAME (VISUAL NOVEL)
+═══════════════════════════════════════ */
+#scr-game{padding:0;position:relative;}
+
+/* Scene / illustration area */
+.scene{
+  position:relative;flex-shrink:0;
+  height:190px;overflow:hidden;
+  background:linear-gradient(180deg,#0a0a18 0%,#0f0f22 100%);
+  border-bottom:1px solid var(--border);
+}
+.scene-bg{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  gap:0;
+}
+/* Office scene SVG illustration */
+.scene-label{
+  position:absolute;bottom:12px;left:16px;
+  font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--muted);
+  background:rgba(0,0,0,.6);padding:3px 10px;border-radius:50px;
+  border:1px solid var(--border);
+}
+.scene-q-num{
+  position:absolute;top:12px;right:16px;
+  font-family:'Bebas Neue',sans-serif;font-size:.9rem;letter-spacing:2px;
+  color:var(--neon);background:rgba(0,0,0,.7);
+  padding:4px 12px;border-radius:50px;
+  border:1px solid rgba(0,245,212,.2);
+}
+
+/* Dialog box */
+.dialog-wrap{
+  flex-shrink:0;
+  padding:16px 20px 12px;
+  border-bottom:1px solid var(--border);
+  background:rgba(0,0,0,.3);
+  min-height:110px;
+}
+.dialog-speaker{
+  font-family:'DM Mono',monospace;
+  font-size:9px;letter-spacing:2px;text-transform:uppercase;
+  color:var(--neon);margin-bottom:8px;
+  display:flex;align-items:center;gap:8px;
+}
+.spk-dot{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--neon);box-shadow:0 0 8px var(--neon);
+  animation:blink 1.2s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
+.dialog-text{
+  font-size:13.5px;font-weight:500;line-height:1.7;
+  color:var(--text);
+}
+.dialog-text.typing::after{
+  content:'|';color:var(--neon);
+  animation:cursor .6s ease-in-out infinite;
+}
+@keyframes cursor{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* Choices */
+.choices-wrap{flex:1;overflow-y:auto;padding:16px 20px 20px;}
+.choices-label{
+  font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:12px;text-align:center;
+}
+.choices-list{display:flex;flex-direction:column;gap:10px;}
+.choice-btn{
+  background:rgba(255,255,255,.04);
+  border:1.5px solid rgba(255,255,255,.1);
+  border-radius:14px;padding:14px 16px;
+  text-align:left;cursor:pointer;transition:all .2s;
+  position:relative;overflow:hidden;
+}
+.choice-btn::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  border-radius:2px 0 0 2px;background:var(--muted);transition:all .2s;
+}
+.choice-btn:hover{
+  background:rgba(255,255,255,.08);
+  border-color:rgba(255,255,255,.25);
+  transform:translateX(4px);
+}
+.choice-btn:hover::before{background:var(--neon);box-shadow:0 0 8px var(--neon);}
+.choice-letter{
+  font-family:'Bebas Neue',sans-serif;font-size:.85rem;
+  letter-spacing:2px;color:var(--muted);
+  display:block;margin-bottom:4px;
+}
+.choice-text{font-size:12.5px;font-weight:500;line-height:1.6;color:var(--text);}
+
+/* ═══════════════════════════════════════
+   FEEDBACK OVERLAY
+═══════════════════════════════════════ */
+#feedback-overlay{
+  position:absolute;inset:0;z-index:50;
+  background:rgba(8,8,15,.97);
+  backdrop-filter:blur(8px);
+  display:none;
+  flex-direction:column;
+  align-items:center;justify-content:center;
+  padding:28px 24px;
+  animation:fadeIn .3s ease;
+}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+#feedback-overlay.on{display:flex;}
+.fb-ring{
+  width:72px;height:72px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;margin-bottom:16px;
+  animation:ringPop .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes ringPop{from{transform:scale(0) rotate(-20deg);}to{transform:scale(1) rotate(0);}}
+.fb-ring.correct{
+  background:rgba(6,214,160,.15);
+  border:2px solid var(--green);
+  box-shadow:0 0 30px rgba(6,214,160,.3);
+}
+.fb-ring.wrong{
+  background:rgba(239,35,60,.15);
+  border:2px solid var(--red);
+  box-shadow:0 0 30px rgba(239,35,60,.3);
+}
+.fb-tag{
+  font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;
+  margin-bottom:8px;
+}
+.fb-tag.correct{color:var(--green);}
+.fb-tag.wrong{color:var(--red);}
+.fb-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:1.6rem;letter-spacing:2px;
+  margin-bottom:12px;text-align:center;
+}
+.fb-body{
+  background:rgba(255,255,255,.04);
+  border:1px solid var(--border);
+  border-radius:14px;padding:16px 18px;
+  font-size:12.5px;line-height:1.75;
+  color:rgba(255,255,255,.75);
+  margin-bottom:20px;text-align:center;
+  width:100%;
+}
+.fb-trust{
+  display:flex;align-items:center;gap:10px;
+  background:rgba(255,255,255,.03);
+  border:1px solid var(--border);
+  border-radius:10px;padding:10px 14px;
+  margin-bottom:18px;width:100%;
+}
+.trust-bar-wrap{flex:1;height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;}
+.trust-bar{height:100%;border-radius:3px;transition:width 1s ease;}
+.trust-bar.positive{background:linear-gradient(90deg,var(--green),var(--neon));}
+.trust-bar.negative{background:linear-gradient(90deg,var(--red),var(--hot));}
+.trust-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;white-space:nowrap;}
+.trust-label.pos{color:var(--green);}
+.trust-label.neg{color:var(--red);}
+.btn-fb-next{
+  width:100%;padding:13px;
+  background:linear-gradient(135deg,var(--purple),var(--neon));
+  border:none;border-radius:12px;
+  font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:3px;
+  color:white;cursor:pointer;transition:all .2s;
+}
+.btn-fb-next:hover{transform:translateY(-2px);box-shadow:0 0 25px rgba(0,245,212,.3);}
+
+/* ═══════════════════════════════════════
+   SCREEN 4 — END
+═══════════════════════════════════════ */
+#scr-end{
+  padding:28px 24px;
+  align-items:center;justify-content:center;
+  text-align:center;gap:0;
+}
+.end-icon{font-size:4.5rem;margin-bottom:14px;animation:iconBounce .6s cubic-bezier(.34,1.56,.64,1);}
+@keyframes iconBounce{from{transform:scale(0) rotate(-15deg);}to{transform:scale(1) rotate(0);}}
+.end-title{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:2.8rem;letter-spacing:3px;
+  line-height:1;margin-bottom:8px;
+}
+.end-sub{font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:20px;padding:0 10px;}
+.end-badge{
+  display:inline-flex;align-items:center;gap:8px;
+  background:rgba(0,245,212,.1);
+  border:1px solid rgba(0,245,212,.3);
+  border-radius:50px;padding:8px 20px;
+  font-family:'DM Mono',monospace;font-size:10px;
+  letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--neon);margin-bottom:20px;
+}
+.end-gameover-box{
+  background:rgba(239,35,60,.07);
+  border:1px solid rgba(239,35,60,.25);
+  border-radius:14px;padding:16px 18px;
+  text-align:left;margin-bottom:18px;width:100%;
+}
+.ego-label{
+  font-family:'DM Mono',monospace;font-size:9px;
+  letter-spacing:1.5px;text-transform:uppercase;
+  color:var(--red);margin-bottom:10px;
+}
+.ego-item{font-size:12px;line-height:1.8;color:rgba(255,255,255,.65);}
+.btn-replay{
+  width:100%;padding:14px;margin-top:4px;
+  background:rgba(255,255,255,.06);
+  border:1.5px solid rgba(255,255,255,.15);
+  border-radius:12px;
+  font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:3px;
+  color:var(--text);cursor:pointer;transition:all .2s;
+}
+.btn-replay:hover{background:rgba(255,255,255,.1);}
+
+/* ═══════════════════════════════════════
+   CONFETTI
+═══════════════════════════════════════ */
+.cf{
+  position:fixed;z-index:999;pointer-events:none;
+  animation:cfFall linear forwards;
+}
+@keyframes cfFall{
+  0%{opacity:1;transform:translateY(0) rotate(0) scale(1);}
+  80%{opacity:1;}
+  100%{opacity:0;transform:translateY(100vh) rotate(900deg) scale(.5);}
+}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;top:24px;left:50%;
+  transform:translateX(-50%) translateY(-80px);
+  background:rgba(15,15,26,.95);
+  border:1px solid var(--border);
+  border-radius:50px;
+  padding:10px 24px;
+  font-family:'DM Mono',monospace;font-size:11px;letter-spacing:1px;
+  color:var(--text);z-index:200;
+  transition:transform .4s cubic-bezier(.34,1.56,.64,1);
+  backdrop-filter:blur(10px);
+  pointer-events:none;
+}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.ok{border-color:rgba(6,214,160,.4);color:var(--green);}
+.toast.err{border-color:rgba(239,35,60,.4);color:var(--red);}
+
+/* ── Scene illustration characters ── */
+.char{
+  width:70px;height:130px;position:absolute;
+  bottom:0;transition:transform .4s ease;
+}
+.char:hover{transform:translateY(-4px);}
+</style>
+</head>
+<body>
+
+<!-- BG Layer -->
+<div id="bg-layer">
+  <div class="grid-overlay"></div>
+  <div class="orb o1"></div>
+  <div class="orb o2"></div>
+  <div class="orb o3"></div>
+  <div class="scanlines"></div>
+  <!-- Corner brackets -->
+  <div class="corner c-tl">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="rgba(0,245,212,.3)" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <div class="corner c-tr">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="rgba(0,245,212,.3)" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <div class="corner c-bl">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="rgba(0,245,212,.3)" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <div class="corner c-br">
+    <svg viewBox="0 0 60 60" fill="none">
+      <path d="M2 30 L2 2 L30 2" stroke="rgba(0,245,212,.3)" stroke-width="1.5"/>
+    </svg>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- MAIN SHELL -->
+<div id="shell">
+
+  <!-- HEADER (always visible once in game) -->
+  <div class="hdr" id="main-hdr">
+    <div class="hdr-logo">TRUST LAB</div>
+    <div class="hdr-right">
+      <div class="lives-row" id="lives-row">
+        <span class="heart" id="h1">❤️</span>
+        <span class="heart" id="h2">❤️</span>
+        <span class="heart" id="h3">❤️</span>
+      </div>
+      <button class="sfx-btn" id="sfx-btn" onclick="toggleSFX()" title="Toggle Musik">🔇</button>
+    </div>
+  </div>
+  <div class="prog-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+
+  <!-- ══════════════════════════════
+       SCREEN 1 — LOGIN
+  ══════════════════════════════ -->
+  <div id="scr-login" class="scr on">
+    <div class="login-eyebrow">Leader Instinct Simulator</div>
+    <div class="login-title">
+      <div class="t-hot">TRUST</div>
+      <div class="t-neon">LAB</div>
+    </div>
+    <div class="login-sub">
+      Seberapa besar trust yang kamu bangun — atau hancurkan — setiap hari?<br>
+      3 skenario nyata. Satu pilihan. Konsekuensi nyata.
+    </div>
+    <div class="chip">⚡ 13 Behaviors of High-Trust Leaders</div>
+
+    <div class="field">
+      <label>Nama Lengkap</label>
+      <input type="text" id="inp-name" placeholder="Masukkan namamu..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label>NIK Karyawan</label>
+      <input type="text" id="inp-nik" placeholder="Contoh: 110293" autocomplete="off">
+    </div>
+
+    <button class="btn-go" onclick="goLogin()">MASUK SIMULASI →</button>
+    <div class="login-note">Musik & SFX aktif otomatis · klik 🔇 untuk matikan</div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 2 — BRIEF
+  ══════════════════════════════ -->
+  <div id="scr-brief" class="scr">
+    <div class="brief-hero">
+      <div class="brief-tag">Panduan Sebelum Main</div>
+      <div class="brief-title">Apa itu <span>Trust Lab?</span></div>
+    </div>
+    <div class="brief-body">
+      <div class="theory-card tc-purple" style="margin-bottom:12px;">
+        <div class="tc-label">Trust Tax & Trust Dividend</div>
+        <div class="tc-text">Trust adalah aset bisnis yang terukur. Setiap keputusan membangun <strong>Trust Dividend</strong> (bunga kepercayaan) atau memotong <strong>Trust Tax</strong> (pajak ketidakpercayaan) dari rekening relasimu.</div>
+      </div>
+      <div class="theory-card tc-neon" style="margin-bottom:12px;">
+        <div class="tc-label">3 Perilaku Kunci Leader di Lapangan</div>
+        <div class="tc-text">
+          <strong>① Talk Straight</strong> — Jujur dan transparan, bahkan saat pesannya tidak nyaman.<br>
+          <strong>② Demonstrate Loyalty</strong> — Bela tim di depan, koreksi di belakang.<br>
+          <strong>③ Practice Accountability</strong> — Jangan salahkan pihak lain. Jadilah jembatan.
+        </div>
+      </div>
+      <div class="theory-card tc-gold" style="margin-bottom:12px;">
+        <div class="tc-label">Cara Main</div>
+        <div class="tc-text">
+          Kamu akan dihadapkan pada <strong>3 skenario konflik</strong> nyata di tempat kerja.<br>
+          Pilih respons yang menurutmu paling mencerminkan seorang <strong>leader bertrust tinggi</strong>.<br>
+          Kamu punya <strong>3 nyawa</strong>. Pilihan salah = nyawa berkurang.
+        </div>
+      </div>
+      <div class="brief-hint">
+        💡 <strong>Hint:</strong> Perhatikan apakah pilihanmu membangun kepercayaan dengan <em>tim dan atasan sekaligus</em>, atau hanya memuaskan salah satu pihak di momen itu.
+      </div>
+    </div>
+    <div class="brief-foot">
+      <button class="btn-secondary" onclick="goGame()">SIAP MASUK LAPANGAN →</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+       SCREEN 3 — GAME
+  ══════════════════════════════ -->
+  <div id="scr-game" class="scr">
+
+    <!-- Scene illustration -->
+    <div class="scene" id="scene-area">
+      <div class="scene-bg" id="scene-svg-wrap">
+        <!-- SVG filled by JS -->
+      </div>
+      <div class="scene-label" id="scene-label">Kantor · Briefing Pagi</div>
+      <div class="scene-q-num" id="scene-qnum">SKENARIO 1/3</div>
+    </div>
+
+    <!-- Dialog -->
+    <div class="dialog-wrap">
+      <div class="dialog-speaker">
+        <div class="spk-dot"></div>
+        <span id="dialog-speaker">SITUASI</span>
+      </div>
+      <div class="dialog-text" id="dialog-text">—</div>
+    </div>
+
+    <!-- Choices -->
+    <div class="choices-wrap">
+      <div class="choices-label">— Pilih Responmu —</div>
+      <div class="choices-list" id="choices-list"></div>
+    </div>
+
+    <!-- Feedback overlay -->
+    <div id="feedback-overlay">
+      <div class="fb-ring" id="fb-ring">✅</div>
+      <div class="fb-tag" id="fb-tag">HIGH TRUST</div>
+      <div class="fb-title" id="fb-title">TRUST DIVIDEND!</div>
+      <div class="fb-body" id="fb-body">Feedback teks di sini.</div>
+      <div class="fb-trust" id="fb-trust">
+        <span class="trust-label" id="tl-label">+TRUST</span>
+        <div class="trust-bar-wrap">
+          <div class="trust-bar" id="trust-bar" style="width:0%;"></div>
+        </div>
+      </div>
+      <button class="btn-fb-next" id="btn-fb-next" onclick="nextScene()">LANJUT →</button>
+    </div>
+
+  </div><!-- #scr-game -->
+
+  <!-- ══════════════════════════════
+       SCREEN 4 — END
+  ══════════════════════════════ -->
+  <div id="scr-end" class="scr">
+    <div class="end-icon" id="end-icon">🏆</div>
+    <div class="end-title" id="end-title">SELESAI!</div>
+    <div class="end-sub" id="end-sub">Teks hasil di sini.</div>
+    <div class="end-badge" id="end-badge" style="display:none;">
+      <span>🎓</span> SIAP POST-TEST!
+    </div>
+    <div class="end-gameover-box" id="end-reasoning" style="display:none;">
+      <div class="ego-label">📖 Kenapa Pilihan Itu Salah?</div>
+      <div class="ego-item" id="reasoning-text"></div>
+    </div>
+    <button class="btn-replay" onclick="location.reload()">MAIN LAGI 🔄</button>
+  </div>
+
+</div><!-- #shell -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  GAME DATA — 3 SCENARIOS
+// ═══════════════════════════════════════════════════════
+const SCENARIOS = [
+  {
+    id: 1,
+    scene: 'briefing',
+    speaker: 'SITUASI — BRIEFING PAGI',
+    situation: 'Ada aturan baru dari HRD yang sangat tidak disukai staf kamu. Saat briefing pagi, staf mulai protes keras dan memandangmu untuk berpihak.',
+    choices: [
+      {
+        letter: 'A',
+        text: '"Udahlah kerjain aja, ini maunya bos HRD. Saya juga sebenarnya nggak setuju sama aturan ini."',
+        correct: false,
+        trustChange: -2,
+        tag: 'LOW TRUST — Trust Tax',
+        title: 'SALDO TRUST MINUS!',
+        feedback: 'Kamu mungkin disukai tim sesaat — tapi kamu baru saja menjelekkan HRD di depan tim. Ini bukan loyalitas, ini pengkhianatan kolaborasi. Trust Tax langsung memotong rekening profesionalisme kamu.',
+        theory: 'Perilaku ini melanggar "Demonstrate Loyalty" dan "Talk Straight". Leader yang mengeluh tentang manajemen ke tim justru melemahkan seluruh sistem kepercayaan.'
+      },
+      {
+        letter: 'B',
+        text: '"Saya paham ini bikin repot. Aturan ini dibuat HRD untuk mencegah masalah X. Mari kita coba jalankan seminggu, catat kendalanya, lalu saya yang akan maju bantu sampaikan feedback kalian ke HRD."',
+        correct: true,
+        trustChange: 3,
+        tag: 'HIGH TRUST — Trust Dividend',
+        title: 'TRUST DIVIDEND!',
+        feedback: 'Tepat! Kamu menunjukkan integritas (Talk Straight), transparan soal tujuan aturan, dan menjadikan dirimu jembatan — bukan tembok — antara tim dan manajemen.',
+        theory: '"Practice Accountability" & "Talk Straight" dalam aksi. Kamu tidak setuju secara diam-diam, tapi kamu bertanggung jawab untuk menyalurkan keluhan dengan cara yang produktif.'
+      }
+    ]
+  },
+  {
+    id: 2,
+    scene: 'meeting',
+    speaker: 'SITUASI — MEETING LINTAS DIVISI',
+    situation: 'Target bulanan tim kamu meleset. Di meeting lintas divisi, Direktur bertanya penyebabnya. Data dari divisi lain memang terlambat sampai ke timmu.',
+    choices: [
+      {
+        letter: 'A',
+        text: '"Divisi Supply Chain terlambat kirim datanya, jadi tim kami tidak bisa kerja tepat waktu. Bukan salah kami."',
+        correct: false,
+        trustChange: -3,
+        tag: 'LOW TRUST — Trust Tax Besar',
+        title: 'TRUST HABIS TERKURAS!',
+        feedback: 'Kamu mungkin "benar secara fakta", tapi kamu baru saja mempermalukan divisi lain di depan Direktur. Trust Tax yang kamu bayar bukan hanya ke Supply Chain — tapi ke semua yang menyaksikan.',
+        theory: '"Practice Accountability" artinya tidak melempar tanggung jawab, meski ada pihak lain yang bersalah. Leader bertrust tinggi fokus pada solusi, bukan kambing hitam.'
+      },
+      {
+        letter: 'B',
+        text: '"Target kami meleset karena ada keterlambatan data yang berdampak pada timeline. Ke depan, kami sudah koordinasikan sistem alert bersama Supply Chain agar ini tidak terulang."',
+        correct: true,
+        trustChange: 3,
+        tag: 'HIGH TRUST — Trust Dividend',
+        title: 'TRUST DIVIDEND!',
+        feedback: 'Sempurna. Kamu menyampaikan fakta tanpa menyebut "biang kerok", dan langsung menawarkan solusi ke depan. Ini yang membedakan leader dari follower.',
+        theory: '"Practice Accountability" + "Demonstrate Loyalty" ke seluruh ekosistem kerja, bukan hanya tim sendiri. Ini yang membangun trust lintas divisi.'
+      }
+    ]
+  },
+  {
+    id: 3,
+    scene: 'oneonone',
+    speaker: 'SITUASI — ONE-ON-ONE DENGAN STAF',
+    situation: 'Staf terbaikmu datang secara private dan bilang: "Pak/Bu, saya sebenarnya sudah dapat tawaran kerja di tempat lain. Gajinya lebih tinggi. Saya bingung."',
+    choices: [
+      {
+        letter: 'A',
+        text: '"Yah, kalau memang sudah dapat yang lebih baik, ya pergi saja. Di sini juga banyak yang bisa isi posisimu."',
+        correct: false,
+        trustChange: -3,
+        tag: 'LOW TRUST — Merusak Loyalitas',
+        title: 'TRUST HANCUR!',
+        feedback: 'Kamu baru saja kehilangan satu orang berbakat — dan kemungkinan besar dia akan bercerita ke seluruh tim tentang reaksi ini. Trust Tax ini akan menyebar jauh melampaui satu percakapan.',
+        theory: '"Demonstrate Loyalty" berarti hadir untuk orang bahkan saat situasinya tidak nyaman buatmu. Respons defensif adalah bukti bahwa trust selama ini hanya satu arah.'
+      },
+      {
+        letter: 'B',
+        text: '"Terima kasih sudah jujur ke saya. Itu keputusan besar. Boleh saya tahu apa yang membuat kamu bimbang? Mungkin ada hal yang bisa kita bicarakan soal perkembangan karir kamu di sini."',
+        correct: true,
+        trustChange: 3,
+        tag: 'HIGH TRUST — Trust Dividend',
+        title: 'TRUST DIVIDEND!',
+        feedback: 'Luar biasa. Kamu tidak panik dan tidak defensif. Kamu membuka ruang dialog yang tulus. Bahkan jika dia akhirnya pergi, dia akan pergi dengan respek — dan mungkin kembali suatu hari.',
+        theory: '"Demonstrate Loyalty" & "Listen First". Trust yang sejati dibangun justru di momen-momen sulit, bukan saat semua berjalan lancar.'
+      }
+    ]
+  }
+];
+
+// ═══════════════════════════════════════════════════════
+//  SCENE SVG ILLUSTRATIONS
+// ═══════════════════════════════════════════════════════
+function buildScene(type) {
+  const wrap = document.getElementById('scene-svg-wrap');
+  const svgs = {
+    briefing: `
+      <svg width="100%" height="190" viewBox="0 0 520 190" xmlns="http://www.w3.org/2000/svg">
+        <!-- floor -->
+        <rect x="0" y="155" width="520" height="35" fill="#0a0a18"/>
+        <!-- back wall -->
+        <rect x="0" y="0" width="520" height="160" fill="#0d0d1f"/>
+        <!-- window -->
+        <rect x="380" y="20" width="100" height="70" rx="4" fill="#1a1a35" stroke="rgba(0,245,212,.2)" stroke-width="1"/>
+        <line x1="430" y1="20" x2="430" y2="90" stroke="rgba(0,245,212,.1)" stroke-width="1"/>
+        <line x1="380" y1="55" x2="480" y2="55" stroke="rgba(0,245,212,.1)" stroke-width="1"/>
+        <!-- city lights in window -->
+        <rect x="390" y="35" width="3" height="3" fill="#ffd700" opacity=".6"/>
+        <rect x="400" y="30" width="2" height="6" fill="rgba(0,245,212,.5)"/>
+        <rect x="415" y="40" width="3" height="3" fill="#ff3366" opacity=".5"/>
+        <rect x="450" y="28" width="2" height="5" fill="#ffd700" opacity=".4"/>
+        <rect x="460" y="35" width="3" height="4" fill="rgba(0,245,212,.4)"/>
+        <!-- whiteboard -->
+        <rect x="30" y="25" width="140" height="85" rx="4" fill="#111130" stroke="rgba(255,255,255,.1)" stroke-width="1"/>
+        <text x="60" y="55" fill="rgba(0,245,212,.6)" font-family="monospace" font-size="8">ATURAN BARU HRD</text>
+        <line x1="45" y1="65" x2="160" y2="65" stroke="rgba(255,255,255,.08)" stroke-width="1"/>
+        <text x="45" y="78" fill="rgba(255,255,255,.3)" font-family="monospace" font-size="7">• Kebijakan absensi</text>
+        <text x="45" y="90" fill="rgba(255,255,255,.3)" font-family="monospace" font-size="7">• Prosedur laporan</text>
+        <!-- Meeting table -->
+        <ellipse cx="260" cy="145" rx="160" ry="20" fill="#131325" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+        <!-- Leader character -->
+        <g transform="translate(215,65)">
+          <circle cx="18" cy="18" r="14" fill="#FFCBA4" stroke="rgba(0,245,212,.4)" stroke-width="1.5"/>
+          <rect x="5" y="32" width="26" height="30" rx="6" fill="#1d4e89"/>
+          <rect x="10" y="32" width="16" height="8" fill="#fff" opacity=".6"/>
+          <circle cx="10" cy="14" r="4" fill="#2d1b00" opacity=".6"/>
+          <circle cx="26" cy="14" r="4" fill="#2d1b00" opacity=".6"/>
+          <path d="M12 24 Q18 29 24 24" stroke="#2d1b00" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- Staff char 1 -->
+        <g transform="translate(160,75)">
+          <circle cx="14" cy="14" r="11" fill="#FFCBA4"/>
+          <rect x="4" y="25" width="20" height="24" rx="5" fill="#9b5de5" opacity=".8"/>
+        </g>
+        <!-- Staff char 2 -->
+        <g transform="translate(290,78)">
+          <circle cx="14" cy="14" r="11" fill="#F4A460"/>
+          <rect x="4" y="25" width="20" height="24" rx="5" fill="#ff3366" opacity=".7"/>
+        </g>
+        <!-- Staff char 3 -->
+        <g transform="translate(330,80)">
+          <circle cx="14" cy="14" r="10" fill="#FFCBA4" opacity=".9"/>
+          <rect x="4" y="24" width="20" height="22" rx="5" fill="#06d6a0" opacity=".7"/>
+        </g>
+        <!-- protest bubbles -->
+        <g opacity=".7">
+          <rect x="155" y="45" width="50" height="20" rx="10" fill="#ff3366" opacity=".2" stroke="rgba(255,51,102,.4)" stroke-width="1"/>
+          <text x="163" y="59" fill="#ff9999" font-family="monospace" font-size="8">😤 protes!</text>
+        </g>
+        <g opacity=".6">
+          <rect x="290" y="50" width="55" height="20" rx="10" fill="#ff3366" opacity=".15" stroke="rgba(255,51,102,.3)" stroke-width="1"/>
+          <text x="297" y="64" fill="#ff9999" font-family="monospace" font-size="8">😠 kenapa?!</text>
+        </g>
+        <!-- neon ambient glow -->
+        <circle cx="233" cy="72" r="60" fill="rgba(0,245,212,.03)"/>
+      </svg>`,
+
+    meeting: `
+      <svg width="100%" height="190" viewBox="0 0 520 190" xmlns="http://www.w3.org/2000/svg">
+        <rect width="520" height="190" fill="#0d0d1f"/>
+        <!-- conference table -->
+        <ellipse cx="260" cy="130" rx="200" ry="28" fill="#111125" stroke="rgba(255,255,255,.07)" stroke-width="1"/>
+        <!-- big screen projection -->
+        <rect x="170" y="10" width="180" height="80" rx="6" fill="#0a0a18" stroke="rgba(255,51,102,.3)" stroke-width="1.5"/>
+        <text x="185" y="35" fill="rgba(239,35,60,.7)" font-family="monospace" font-size="9">TARGET BULANAN</text>
+        <line x1="178" y1="42" x2="342" y2="42" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+        <!-- bar chart in screen -->
+        <rect x="195" y="72" width="14" height="20" fill="rgba(6,214,160,.6)"/>
+        <rect x="215" y="60" width="14" height="32" fill="rgba(6,214,160,.6)"/>
+        <rect x="235" y="52" width="14" height="40" fill="rgba(0,245,212,.6)"/>
+        <rect x="255" y="65" width="14" height="27" fill="rgba(239,35,60,.6)"/>
+        <text x="255" y="55" fill="rgba(239,35,60,.8)" font-family="monospace" font-size="7">▼ MISS</text>
+        <!-- Director char -->
+        <g transform="translate(55,60)">
+          <circle cx="18" cy="18" r="15" fill="#FFCBA4" stroke="rgba(255,215,0,.4)" stroke-width="1.5"/>
+          <rect x="4" y="33" width="28" height="32" rx="7" fill="#1a0a2e"/>
+          <path d="M4 36 L18 46 L32 36" fill="rgba(255,215,0,.2)"/>
+          <!-- glasses -->
+          <rect x="9" y="14" width="7" height="5" rx="2" fill="none" stroke="rgba(255,215,0,.8)" stroke-width="1"/>
+          <rect x="20" y="14" width="7" height="5" rx="2" fill="none" stroke="rgba(255,215,0,.8)" stroke-width="1"/>
+          <line x1="16" y1="16" x2="20" y2="16" stroke="rgba(255,215,0,.8)" stroke-width="1"/>
+        </g>
+        <text x="50" y="115" fill="rgba(255,215,0,.6)" font-family="monospace" font-size="8">DIREKTUR</text>
+        <!-- Player/Leader char -->
+        <g transform="translate(218,65)">
+          <circle cx="18" cy="18" r="14" fill="#FFCBA4" stroke="rgba(0,245,212,.5)" stroke-width="1.5"/>
+          <rect x="5" y="32" width="26" height="28" rx="6" fill="#1d4e89"/>
+          <rect x="10" y="32" width="16" height="8" fill="#fff" opacity=".5"/>
+        </g>
+        <text x="213" y="115" fill="rgba(0,245,212,.6)" font-family="monospace" font-size="8">YOU →</text>
+        <!-- Supply chain char -->
+        <g transform="translate(360,68)">
+          <circle cx="16" cy="16" r="13" fill="#F4A460"/>
+          <rect x="4" y="29" width="24" height="26" rx="6" fill="#ff3366" opacity=".6"/>
+        </g>
+        <text x="348" y="112" fill="rgba(255,51,102,.5)" font-family="monospace" font-size="7">SUPPLY CHAIN</text>
+        <!-- data delay arrow -->
+        <path d="M370 90 L250 98" stroke="rgba(255,51,102,.4)" stroke-width="1" stroke-dasharray="3,3" marker-end="url(#arr)"/>
+        <text x="290" y="88" fill="rgba(255,51,102,.5)" font-family="monospace" font-size="7">data terlambat</text>
+      </svg>`,
+
+    oneonone: `
+      <svg width="100%" height="190" viewBox="0 0 520 190" xmlns="http://www.w3.org/2000/svg">
+        <rect width="520" height="190" fill="#0b0b1a"/>
+        <!-- office room -->
+        <rect x="0" y="130" width="520" height="60" fill="#080810"/>
+        <!-- desk -->
+        <rect x="160" y="120" width="200" height="12" rx="3" fill="#1a1a35" stroke="rgba(255,255,255,.06)" stroke-width="1"/>
+        <rect x="180" y="132" width="8" height="30" fill="#151530"/>
+        <rect x="332" y="132" width="8" height="30" fill="#151530"/>
+        <!-- lamp -->
+        <line x1="300" y1="30" x2="300" y2="100" stroke="rgba(255,255,255,.15)" stroke-width="1.5"/>
+        <ellipse cx="300" cy="100" rx="30" ry="8" fill="#1a1a2e" stroke="rgba(255,215,0,.3)" stroke-width="1"/>
+        <ellipse cx="300" cy="105" rx="60" ry="30" fill="rgba(255,215,0,.04)"/>
+        <!-- plant -->
+        <rect x="60" y="110" width="14" height="30" rx="2" fill="#1a1a30"/>
+        <ellipse cx="67" cy="108" rx="18" ry="22" fill="#0d3321" stroke="rgba(6,214,160,.2)" stroke-width="1"/>
+        <ellipse cx="55" cy="115" rx="12" ry="15" fill="#0a2a1a"/>
+        <ellipse cx="80" cy="118" rx="10" ry="13" fill="#0d3321"/>
+        <!-- Leader (YOU) -->
+        <g transform="translate(160,55)">
+          <circle cx="20" cy="20" r="17" fill="#FFCBA4" stroke="rgba(0,245,212,.5)" stroke-width="1.5"/>
+          <rect x="5" y="37" width="30" height="36" rx="8" fill="#1d4e89"/>
+          <rect x="12" y="37" width="16" height="10" fill="white" opacity=".5"/>
+          <path d="M12 27 Q20 33 28 27" stroke="#5a3010" stroke-width="2" fill="none" stroke-linecap="round"/>
+          <!-- empathetic eyebrows -->
+          <path d="M11 15 Q20 11 29 15" stroke="#5a3010" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <circle cx="14" cy="18" r="3" fill="#5a3010"/>
+          <circle cx="26" cy="18" r="3" fill="#5a3010"/>
+        </g>
+        <text x="162" y="155" fill="rgba(0,245,212,.5)" font-family="monospace" font-size="8">KAMU (LEADER)</text>
+        <!-- Staff char -->
+        <g transform="translate(300,60)">
+          <circle cx="18" cy="18" r="15" fill="#F4A460" stroke="rgba(155,93,229,.4)" stroke-width="1.5"/>
+          <rect x="5" y="33" width="26" height="30" rx="7" fill="#9b5de5" opacity=".7"/>
+          <!-- worried expression -->
+          <path d="M11 23 Q18 20 25 23" stroke="#5a3010" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          <path d="M9 12 Q18 9 27 12" stroke="#5a3010" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+        </g>
+        <text x="300" y="155" fill="rgba(155,93,229,.5)" font-family="monospace" font-size="8">STAF TERBAIK</text>
+        <!-- thought bubble -->
+        <circle cx="355" cy="42" r="4" fill="rgba(155,93,229,.2)" stroke="rgba(155,93,229,.3)" stroke-width="1"/>
+        <circle cx="368" cy="32" r="6" fill="rgba(155,93,229,.2)" stroke="rgba(155,93,229,.3)" stroke-width="1"/>
+        <rect x="375" y="15" width="90" height="26" rx="8" fill="rgba(155,93,229,.1)" stroke="rgba(155,93,229,.3)" stroke-width="1"/>
+        <text x="382" y="26" fill="rgba(155,93,229,.8)" font-family="monospace" font-size="7">tawaran kerja</text>
+        <text x="382" y="36" fill="rgba(155,93,229,.8)" font-family="monospace" font-size="7">baru... 💭</text>
+        <!-- connection line between chars -->
+        <line x1="200" y1="95" x2="300" y2="95" stroke="rgba(255,255,255,.05)" stroke-width="1" stroke-dasharray="4,4"/>
+      </svg>`
+  };
+  wrap.innerHTML = svgs[type] || svgs.briefing;
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════
+let lives = 3;
+let idx   = 0;
+let name  = '';
+let isSFXOn = false;
+let audioCtx = null;
+let bgm = { running: false, master: null, intervals: [], loopCount: 0, loopStart: 0 };
+let trustScore = 0;
+
+// ═══════════════════════════════════════════════════════
+//  AUDIO ENGINE — EDM + SFX procedural
+// ═══════════════════════════════════════════════════════
+function ctx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+// BGM — EDM Progressive House 128 BPM
+function startBGM() {
+  if (bgm.running) return;
+  const ac = ctx();
+  if (ac.state === 'suspended') ac.resume();
+  bgm.running = true;
+  const master = ac.createGain(); master.gain.value = .11;
+  const comp = ac.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.knee.value = 8;
+  comp.ratio.value = 8; comp.attack.value = .003; comp.release.value = .2;
+  master.connect(comp); comp.connect(ac.destination);
+  bgm.master = master; bgm.intervals = [];
+
+  const BPM=128, S=60/BPM, H=S/2, Q=S/4, BAR=S*4, LOOP=BAR*16;
+
+  function kick(t) {
+    const o=ac.createOscillator(),e=ac.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(200,t); o.frequency.exponentialRampToValueAtTime(40,t+.07);
+    e.gain.setValueAtTime(.5,t); e.gain.exponentialRampToValueAtTime(.0001,t+.22);
+    o.connect(e); e.connect(master); o.start(t); o.stop(t+.25);
+  }
+  function clap(t) {
+    [0,.012,.022].forEach(d => {
+      const ac2=ctx(), sz=Math.ceil(ac2.sampleRate*.1), buf=ac2.createBuffer(1,sz,ac2.sampleRate);
+      const data=buf.getChannelData(0);
+      for(let i=0;i<sz;i++) data[i]=(Math.random()*2-1)*Math.exp(-i/(sz*.17));
+      const src=ac2.createBufferSource(), hpf=ac2.createBiquadFilter(), e=ac2.createGain();
+      src.buffer=buf; hpf.type='highpass'; hpf.frequency.value=1300;
+      e.gain.setValueAtTime(.1,t+d); e.gain.exponentialRampToValueAtTime(.0001,t+d+.1);
+      src.connect(hpf); hpf.connect(e); e.connect(master); src.start(t+d);
+    });
+  }
+  function hat(t,dur,vol) {
+    const ac2=ctx(), sz=Math.ceil(ac2.sampleRate*dur), buf=ac2.createBuffer(1,sz,ac2.sampleRate);
+    const data=buf.getChannelData(0);
+    for(let i=0;i<sz;i++) data[i]=Math.random()*2-1;
+    const src=ac2.createBufferSource(), hpf=ac2.createBiquadFilter(), e=ac2.createGain();
+    src.buffer=buf; hpf.type='highpass'; hpf.frequency.value=9000;
+    e.gain.setValueAtTime(vol,t); e.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    src.connect(hpf); hpf.connect(e); e.connect(master); src.start(t);
+  }
+  function sawBass(freq,t,dur,vol) {
+    [-7,0,7].forEach(det=>{
+      const o=ac.createOscillator(), e=ac.createGain(), f=ac.createBiquadFilter();
+      o.type='sawtooth'; o.frequency.value=freq; o.detune.value=det;
+      f.type='lowpass'; f.frequency.setValueAtTime(70,t); f.frequency.linearRampToValueAtTime(350,t+.06); f.Q.value=2;
+      e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(vol/3,t+.055);
+      e.gain.setValueAtTime(vol/3,t+dur-.04); e.gain.linearRampToValueAtTime(0,t+dur);
+      o.connect(f); f.connect(e); e.connect(master); o.start(t); o.stop(t+dur+.02);
+    });
+  }
+  function sawLead(freq,t,dur,vol) {
+    const filt=ac.createBiquadFilter(), e=ac.createGain();
+    filt.type='lowpass'; filt.frequency.setValueAtTime(3000,t); filt.frequency.exponentialRampToValueAtTime(800,t+dur*.85); filt.Q.value=3;
+    e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(vol,t+.018);
+    e.gain.setValueAtTime(vol,t+dur*.72); e.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    filt.connect(e); e.connect(master);
+    [-10,-3,0,3,10].forEach(det=>{
+      const o=ac.createOscillator(); o.type='sawtooth'; o.frequency.value=freq; o.detune.value=det;
+      o.connect(filt); o.start(t); o.stop(t+dur+.05);
+    });
+  }
+  function riser(t,dur) {
+    const ac2=ctx(), sz=Math.ceil(ac2.sampleRate*dur), buf=ac2.createBuffer(1,sz,ac2.sampleRate);
+    const data=buf.getChannelData(0); for(let i=0;i<sz;i++) data[i]=Math.random()*2-1;
+    const src=ac2.createBufferSource(), f=ac2.createBiquadFilter(), e=ac2.createGain();
+    src.buffer=buf; f.type='bandpass'; f.Q.value=10;
+    f.frequency.setValueAtTime(200,t); f.frequency.exponentialRampToValueAtTime(9000,t+dur);
+    e.gain.setValueAtTime(0,t); e.gain.linearRampToValueAtTime(.08,t+dur);
+    src.connect(f); f.connect(e); e.connect(master); src.start(t);
+  }
+
+  const BASS=[110,110,110,110,87.31,87.31,87.31,87.31,130.81,130.81,130.81,130.81,98,98,98,98];
+  const A4=440,C5=523.25,D5=587.33,E5=659.25,G5=784,A5=880,C6=1046.5;
+  const lead=[
+    [A4,0,H*.9],[C5,H,H*.9],[E5,S,H*.9],[G5,S+H,H*.9],[A5,2*S,S*.85],[G5,3*S,H*.9],[E5,3*S+H,H*.85],
+    [D5,4*S,H*.9],[E5,4*S+H,H*.9],[G5,5*S,S*.85],[A5,6*S,H*.9],[G5,6*S+H,H*.9],[E5,7*S,S*.85],
+    [C5,8*S,H*.9],[D5,8*S+H,H*.9],[E5,9*S,H*.9],[G5,9*S+H,H*.9],[A5,10*S,S*.85],[C6,11*S,S*.85],
+    [A5,12*S,H*.9],[G5,12*S+H,H*.9],[E5,13*S,S*.85],[D5,14*S,H*.9],[E5,14*S+H,H*.9],[A4,15*S,S*.85],
+    [E5,16*S,H*.9],[G5,16*S+H,H*.9],[A5,17*S,S*.85],[G5,18*S,H*.9],[E5,18*S+H,H*.9],[D5,19*S,S*.85],
+    [C5,20*S,H*.9],[D5,20*S+H,H*.9],[E5,21*S,H*.9],[G5,21*S+H,H*.9],[A5,22*S,S*.85],[C6,23*S,S*.85],
+    [C6,24*S,H*.9],[A5,24*S+H,H*.9],[G5,25*S,H*.9],[E5,25*S+H,H*.9],[D5,26*S,H*.9],[E5,26*S+H,H*.9],[A5,27*S,S*.85],
+    [G5,28*S,H*.9],[E5,28*S+H,H*.9],[D5,29*S,H*.9],[C5,29*S+H,H*.9],[D5,30*S,H*.9],[E5,30*S+H,H*.9],[A4,31*S,S*1.4],
+  ];
+
+  function sched(st) {
+    for(let bar=0;bar<16;bar++){
+      const bt=st+bar*BAR, bf=BASS[bar];
+      for(let b=0;b<4;b++) kick(bt+b*S);
+      clap(bt+S); clap(bt+3*S);
+      for(let h=0;h<8;h++) hat(bt+h*H,.12,h%2===0?.035:.05);
+      if(bar>=4){ hat(bt+2*S+Q,.06,.025); hat(bt+3*S+Q,.06,.022); }
+      for(let b=0;b<4;b++) sawBass(bf,bt+b*S,S*.88,.24);
+      if(bar===3) riser(bt+2*S,BAR*1.5);
+    }
+    lead.forEach(([f,o,d])=>sawLead(f,st+4*BAR+o,d,.08));
+  }
+
+  bgm.loopStart = ac.currentTime + .05;
+  sched(bgm.loopStart);
+  bgm.loopCount = 1;
+  const LOOP_DUR = LOOP;
+  const id = setInterval(()=>{
+    if(!bgm.running){clearInterval(id);return;}
+    const next = bgm.loopStart + bgm.loopCount * LOOP_DUR;
+    if(next - ctx().currentTime < 3.5){ sched(next); bgm.loopCount++; }
+  }, 800);
+  bgm.intervals.push(id);
+}
+
+function stopBGM() {
+  bgm.running=false;
+  bgm.intervals.forEach(clearInterval); bgm.intervals=[];
+  if(bgm.master){ bgm.master.gain.linearRampToValueAtTime(0,ctx().currentTime+.5); bgm.master=null; }
+}
+
+function toggleSFX() {
+  const btn = document.getElementById('sfx-btn');
+  if(!isSFXOn) {
+    try { startBGM(); isSFXOn=true; btn.textContent='🔊'; } catch(e) { console.warn(e); }
+  } else {
+    stopBGM(); isSFXOn=false; btn.textContent='🔇';
+  }
+}
+
+// SFX
+function sfxCorrect() {
+  try {
+    const ac=ctx(); if(ac.state==='suspended') ac.resume();
+    const m=ac.createGain(); m.gain.value=.4; m.connect(ac.destination);
+    [[523.25,0],[659.25,110],[783.99,220],[1046.5,330]].forEach(([f,d])=>{
+      const now=ac.currentTime+d/1000;
+      const o=ac.createOscillator(), e=ac.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      e.gain.setValueAtTime(0,now); e.gain.linearRampToValueAtTime(.18,now+.012);
+      e.gain.exponentialRampToValueAtTime(.0001,now+.35);
+      o.connect(e); e.connect(m); o.start(now); o.stop(now+.4);
+    });
+  } catch(e){}
+}
+
+function sfxWrong() {
+  try {
+    const ac=ctx(); if(ac.state==='suspended') ac.resume();
+    const m=ac.createGain(); m.gain.value=.35; m.connect(ac.destination);
+    [[180,0,.2],[140,.22,.22],[100,.42,.3]].forEach(([f,d,dur])=>{
+      const now=ac.currentTime+d;
+      const o=ac.createOscillator(), e=ac.createGain(), fi=ac.createBiquadFilter();
+      o.type='sawtooth'; o.frequency.setValueAtTime(f,now); o.frequency.linearRampToValueAtTime(f*.75,now+dur);
+      fi.type='lowpass'; fi.frequency.value=500;
+      e.gain.setValueAtTime(.45,now); e.gain.exponentialRampToValueAtTime(.0001,now+dur);
+      o.connect(fi); fi.connect(e); e.connect(m); o.start(now); o.stop(now+dur+.05);
+    });
+    const now2=ac.currentTime;
+    const o2=ac.createOscillator(), e2=ac.createGain();
+    o2.type='sine'; o2.frequency.setValueAtTime(80,now2); o2.frequency.exponentialRampToValueAtTime(25,now2+.28);
+    e2.gain.setValueAtTime(.5,now2); e2.gain.exponentialRampToValueAtTime(.0001,now2+.28);
+    o2.connect(e2); e2.connect(m); o2.start(now2); o2.stop(now2+.32);
+  } catch(e){}
+}
+
+function sfxClick() {
+  try {
+    const ac=ctx(); if(ac.state==='suspended') ac.resume();
+    const o=ac.createOscillator(), e=ac.createGain();
+    o.type='triangle'; o.frequency.value=680;
+    e.gain.setValueAtTime(.08,ac.currentTime); e.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.07);
+    o.connect(e); e.connect(ac.destination); o.start(); o.stop(ac.currentTime+.09);
+  } catch(e){}
+}
+
+function sfxWin() {
+  try {
+    const ac=ctx(); if(ac.state==='suspended') ac.resume();
+    const m=ac.createGain(); m.gain.value=.45; m.connect(ac.destination);
+    [[523.25,0],[659.25,100],[783.99,200],[1046.5,300],[1318.5,420],[1046.5,550],[1318.5,680]].forEach(([f,d])=>{
+      const now=ac.currentTime+d/1000;
+      const o=ac.createOscillator(), e=ac.createGain();
+      o.type='triangle'; o.frequency.value=f;
+      e.gain.setValueAtTime(0,now); e.gain.linearRampToValueAtTime(.2,now+.01);
+      e.gain.exponentialRampToValueAtTime(.0001,now+.4);
+      o.connect(e); e.connect(m); o.start(now); o.stop(now+.45);
+    });
+  } catch(e){}
+}
+
+// ═══════════════════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.className='toast', 2800);
+}
+
+// ═══════════════════════════════════════════════════════
+//  SCREEN SWITCHING
+// ═══════════════════════════════════════════════════════
+function show(id) {
+  document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOGIN
+// ═══════════════════════════════════════════════════════
+function goLogin() {
+  name = document.getElementById('inp-name').value.trim();
+  const nik = document.getElementById('inp-nik').value.trim();
+  if (!name || !nik) { showToast('⚠️ Lengkapi Nama & NIK dulu ya!', 'err'); return; }
+  sfxClick();
+  // Autoplay BGM
+  if (!isSFXOn) {
+    try { startBGM(); isSFXOn=true; document.getElementById('sfx-btn').textContent='🔊'; } catch(e){}
+  }
+  show('scr-brief');
+}
+
+// ═══════════════════════════════════════════════════════
+//  BRIEF → GAME
+// ═══════════════════════════════════════════════════════
+function goGame() {
+  sfxClick();
+  show('scr-game');
+  loadScene(0);
+}
+
+// ═══════════════════════════════════════════════════════
+//  LOAD SCENE
+// ═══════════════════════════════════════════════════════
+function loadScene(i) {
+  idx = i;
+  const q = SCENARIOS[i];
+
+  // Update UI
+  document.getElementById('scene-qnum').textContent = `SKENARIO ${i+1}/3`;
+  document.getElementById('scene-label').textContent =
+    ['Kantor · Briefing Pagi','Ruang Meeting · Lintas Divisi','Ruang Kerja · One-on-One'][i] || 'Kantor';
+  document.getElementById('prog-bar').style.width = ((i/3)*100) + '%';
+
+  // Build illustration
+  buildScene(q.scene);
+
+  // Type dialog
+  typeDialog(q.speaker, q.situation);
+
+  // Build choices
+  const list = document.getElementById('choices-list');
+  list.innerHTML = '';
+  q.choices.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.innerHTML = `<span class="choice-letter">PILIHAN ${ch.letter}</span><span class="choice-text">${ch.text}</span>`;
+    btn.onclick = () => handleChoice(ch);
+    list.appendChild(btn);
+  });
+
+  // Hide feedback
+  document.getElementById('feedback-overlay').className = 'scr';
+  document.getElementById('feedback-overlay').style.display = 'none';
+}
+
+// Typewriter effect
+function typeDialog(speaker, text) {
+  document.getElementById('dialog-speaker').textContent = speaker;
+  const el = document.getElementById('dialog-text');
+  el.textContent = '';
+  el.classList.add('typing');
+  let i = 0;
+  const timer = setInterval(()=>{
+    if(i < text.length){ el.textContent += text[i]; i++; }
+    else { el.classList.remove('typing'); clearInterval(timer); }
+  }, 22);
+}
+
+// ═══════════════════════════════════════════════════════
+//  HANDLE CHOICE
+// ═══════════════════════════════════════════════════════
+function handleChoice(ch) {
+  // Disable buttons
+  document.querySelectorAll('.choice-btn').forEach(b=>b.style.pointerEvents='none');
+
+  const overlay = document.getElementById('feedback-overlay');
+  overlay.style.display = 'flex';
+
+  const ring = document.getElementById('fb-ring');
+  const tag  = document.getElementById('fb-tag');
+  const title= document.getElementById('fb-title');
+  const body = document.getElementById('fb-body');
+  const tbWrap= document.getElementById('fb-trust');
+  const bar  = document.getElementById('trust-bar');
+  const tlbl = document.getElementById('tl-label');
+
+  if (ch.correct) {
+    sfxCorrect();
+    trustScore += ch.trustChange;
+    ring.className = 'fb-ring correct'; ring.textContent = '✅';
+    tag.className  = 'fb-tag correct'; tag.textContent = ch.tag;
+    title.textContent = ch.title; title.style.color = 'var(--green)';
+    body.innerHTML = `<strong style="color:var(--green);">${ch.feedback}</strong><br><br><span style="color:var(--muted);font-size:11.5px;">📚 ${ch.theory}</span>`;
+    bar.className = 'trust-bar positive'; bar.style.width = '0%';
+    tlbl.className = 'trust-label pos'; tlbl.textContent = '+TRUST DIVIDEND';
+    setTimeout(()=>bar.style.width='85%', 100);
+    showToast('✅ Trust Dividend! +' + ch.trustChange, 'ok');
+  } else {
+    lives--;
+    sfxWrong();
+    trustScore += ch.trustChange;
+    updateLives();
+    ring.className = 'fb-ring wrong'; ring.textContent = '❌';
+    tag.className  = 'fb-tag wrong'; tag.textContent = ch.tag;
+    title.textContent = ch.title; title.style.color = 'var(--red)';
+    body.innerHTML = `<strong style="color:var(--red);">${ch.feedback}</strong><br><br><span style="color:var(--muted);font-size:11.5px;">📚 ${ch.theory}</span>`;
+    bar.className = 'trust-bar negative'; bar.style.width = '0%';
+    tlbl.className = 'trust-label neg'; tlbl.textContent = '−TRUST TAX';
+    setTimeout(()=>bar.style.width='60%', 100);
+    showToast('❌ Trust Tax! ' + ch.trustChange, 'err');
+    // Shake shell
+    const shell = document.getElementById('shell');
+    shell.style.animation = 'none';
+    setTimeout(()=>{ shell.style.animation=''; }, 10);
+    // Manual shake
+    let s = 0;
+    const shakeAnim = setInterval(()=>{
+      shell.style.transform = s%2===0 ? 'translateX(-6px)' : 'translateX(6px)';
+      s++; if(s>5){ shell.style.transform=''; clearInterval(shakeAnim); }
+    }, 60);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  NEXT SCENE
+// ═══════════════════════════════════════════════════════
+function nextScene() {
+  sfxClick();
+  if (lives <= 0) { endGame(false); return; }
+  const next = idx + 1;
+  if (next >= SCENARIOS.length) { endGame(true); return; }
+  loadScene(next);
+}
+
+// ═══════════════════════════════════════════════════════
+//  UPDATE LIVES
+// ═══════════════════════════════════════════════════════
+function updateLives() {
+  [1,2,3].forEach(i => {
+    const h = document.getElementById('h'+i);
+    if (i > lives) h.classList.add('dead'); else h.classList.remove('dead');
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+//  END GAME
+// ═══════════════════════════════════════════════════════
+function endGame(win) {
+  stopBGM(); isSFXOn=false;
+  document.getElementById('sfx-btn').textContent = '🔇';
+  document.getElementById('prog-bar').style.width = '100%';
+  show('scr-end');
+
+  const icon  = document.getElementById('end-icon');
+  const title = document.getElementById('end-title');
+  const sub   = document.getElementById('end-sub');
+  const badge = document.getElementById('end-badge');
+  const box   = document.getElementById('end-reasoning');
+  const rtxt  = document.getElementById('reasoning-text');
+
+  if (win) {
+    sfxWin();
+    setTimeout(()=>sfxWin(), 500);
+    icon.textContent = '🏆';
+    title.textContent = 'LEGENDARY LEADER!';
+    title.style.color = 'var(--neon)';
+    sub.innerHTML = `Luar biasa, <strong>${name}</strong>! 🎉<br>Kamu berhasil melewati semua skenario dengan keputusan yang membangun <strong>Trust Dividend</strong>.<br><br>Kamu terbukti mampu: Talk Straight, Demonstrate Loyalty, dan Practice Accountability — bahkan saat situasi menekan.`;
+    badge.style.display = 'inline-flex';
+    launchConfetti();
+  } else {
+    icon.textContent = '🧠';
+    title.textContent = 'GAME OVER';
+    title.style.color = 'var(--red)';
+    sub.innerHTML = `Jangan menyerah, <strong>${name}</strong>. Trust adalah keterampilan — bukan bawaan lahir. Pelajari reasoning di bawah ini dan coba lagi!`;
+    box.style.display = 'block';
+    // Build reasoning for all scenarios
+    rtxt.innerHTML = SCENARIOS.map((q,i)=>{
+      const correct = q.choices.find(c=>c.correct);
+      return `<div style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,.06);">
+        <span style="font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--neon);">SKENARIO ${i+1}</span><br>
+        <span style="color:rgba(255,255,255,.8);font-size:12px;">✔ <strong>Jawaban High Trust:</strong> ${correct.text}</span><br>
+        <span style="color:rgba(255,255,255,.55);font-size:11.5px;line-height:1.6;">→ ${correct.feedback}</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  CONFETTI
+// ═══════════════════════════════════════════════════════
+function launchConfetti() {
+  const colors = ['#00f5d4','#ff3366','#ffd700','#9b5de5','#06d6a0','#ff8c42'];
+  for(let i=0;i<90;i++){
+    const p = document.createElement('div');
+    p.className='cf';
+    const size = 6 + Math.random()*8;
+    p.style.cssText = `
+      left:${Math.random()*100}vw; top:-12px;
+      width:${size}px; height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      border-radius:${Math.random()>.5?'50%':'2px'};
+      animation-duration:${2+Math.random()*3}s;
+      animation-delay:${Math.random()*1.5}s;
+    `;
+    document.body.appendChild(p);
+    setTimeout(()=>p.remove(), 6000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  ENTER KEY
+// ═══════════════════════════════════════════════════════
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && document.getElementById('scr-login').classList.contains('on')) goLogin();
+});
+
+// Hide lives row on login/brief screens, show on game
+function syncHUD() {
+  const onGame = document.getElementById('scr-game').classList.contains('on') ||
+                 document.getElementById('scr-end').classList.contains('on');
+  document.getElementById('lives-row').style.opacity = onGame ? '1' : '0';
+}
+// Observe screen changes
+const observer = new MutationObserver(syncHUD);
+observer.observe(document.getElementById('shell'), {subtree:true,attributes:true,attributeFilter:['class']});
+syncHUD();
+</script>
+</body>
+</html>
